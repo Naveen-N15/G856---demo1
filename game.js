@@ -1,5 +1,6 @@
 import { ThermopileChambers } from './src/chambers.js';
 import { CONFIG } from './src/config.js';
+import { AuxiliaryDoor } from './src/doors.js';
 import { GameEngine } from './src/engine.js';
 import { Environment } from './src/environment.js';
 import { HeatHarvester } from './src/harvester.js';
@@ -38,6 +39,7 @@ class NautilusApp {
     this.player = new Player(400, 260);
     this.chambers = new ThermopileChambers();
     this.harvester = new HeatHarvester();
+    this.door = new AuxiliaryDoor();
     this.chamberDock = document.getElementById('chamber-dock');
     this.engine = new GameEngine({
       onUpdate: this.update.bind(this),
@@ -46,6 +48,7 @@ class NautilusApp {
 
     this._onResize = () => {
       this.environment.resize(this.renderer.width, this.renderer.height);
+      this.door.resize(this.renderer.width, this.renderer.height);
       this.player.clampToBounds(this.renderer.width, this.renderer.height);
     };
   }
@@ -53,6 +56,7 @@ class NautilusApp {
   init() {
     this.renderer.attach();
     this.environment.resize(this.renderer.width, this.renderer.height);
+    this.door.resize(this.renderer.width, this.renderer.height);
     this.player.x = this.renderer.width * 0.5;
     this.player.y = this.renderer.height * 0.42;
     window.addEventListener('resize', this._onResize);
@@ -170,6 +174,7 @@ class NautilusApp {
           this.environment.getColliders()
         );
         this.harvester.update(dt, this.chambers, this.player, this.environment.vents);
+        this.door.update(dt, this.player, this.input, this.harvester);
         // Map player vertical position to trench depth & chambers to thermal balance
         this.state.metrics.depth = 1200 + (this.player.y / Math.max(1, this.renderer.height)) * 1800;
         this.state.metrics.thermal = this.chambers.getThermalBalance();
@@ -196,6 +201,7 @@ class NautilusApp {
   render(fps, dt) {
     this.environment.render(this.renderer.ctx, this.state.elapsed);
     this.chambers.render(this.renderer.ctx, this.renderer.width, this.renderer.height, this.state.elapsed);
+    this.door.render(this.renderer.ctx, this.renderer.width, this.renderer.height, this.state.elapsed);
     this.harvester.render(this.renderer.ctx, this.player, this.state.elapsed);
     this.player.render(this.renderer.ctx);
 
