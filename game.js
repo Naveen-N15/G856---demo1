@@ -1,12 +1,14 @@
 import { CONFIG } from './config.js';
 import { GameEngine } from './engine.js';
+import { Environment } from './environment.js';
 import { InputManager } from './input.js';
 import { Renderer } from './renderer.js';
 import { GamePhase, GameState } from './state.js';
 
 /**
- * Nautilus Thermopile — Phase 1 Entry Point
- * Wires together state, input, responsive renderer, UI overlays, and main loop.
+ * Nautilus Thermopile — Phase 2
+ * Wires together state, input, responsive renderer, abyssal trench environment,
+ * UI overlays, and main game loop.
  */
 class NautilusApp {
   constructor() {
@@ -27,18 +29,23 @@ class NautilusApp {
 
     this.input = new InputManager(this.canvas);
     this.renderer = new Renderer(this.canvas);
+    this.environment = new Environment();
     this.engine = new GameEngine({
       onUpdate: this.update.bind(this),
       onRender: this.render.bind(this),
     });
 
-    this.particles = [];
+    this._onResize = () => {
+      this.environment.resize(this.renderer.width, this.renderer.height);
+    };
   }
 
   init() {
     this.renderer.attach();
+    this.environment.resize(this.renderer.width, this.renderer.height);
+    window.addEventListener('resize', this._onResize);
+
     this.input.attach();
-    this._seedAmbientParticles();
     this._bindUI();
 
     this.state.onPhaseChange((phase) => this._syncOverlays(phase));
@@ -77,34 +84,6 @@ class NautilusApp {
     this.hud.hidden = phase === GamePhase.TITLE || phase === GamePhase.BOOT;
   }
 
-  _seedAmbientParticles() {
-    const { width, height } = this.renderer;
-    this.particles = Array.from({ length: CONFIG.ambientParticleCount }, () => ({
-      x: Math.random() * width,
-      y: Math.random() * height,
-      radius: 1 + Math.random() * 2.2,
-      speedY: 8 + Math.random() * 18,
-      driftX: (Math.random() - 0.5) * 10,
-      alpha: 0.2 + Math.random() * 0.5,
-    }));
-  }
-
-  _updateAmbientParticles(dt) {
-    const { width, height } = this.renderer;
-    for (let i = 0; i < this.particles.length; i++) {
-      const p = this.particles[i];
-      p.y -= p.speedY * dt;
-      p.x += p.driftX * dt;
-
-      if (p.y < -6) {
-        p.y = height + 6;
-        p.x = Math.random() * width;
-      }
-      if (p.x < -6) p.x = width + 6;
-      if (p.x > width + 6) p.x = -6;
-    }
-  }
-
   update(dt, elapsed) {
     // Global debug HUD toggle
     if (this.input.wasPressed('KeyD')) {
@@ -120,10 +99,9 @@ class NautilusApp {
       if (this.input.wasPressed('KeyP') || this.input.wasPressed('Escape')) {
         this.state.setPhase(GamePhase.PAUSED);
       } else {
-        // Placeholder simulation hook (Phase 2+ gameplay goes here)
         this.state.elapsed = elapsed;
         this.state.frameCount += 1;
-        this._updateAmbientParticles(dt);
+        this.environment.update(dt, elapsed, this.input.pointer);
         this.hudDepth.textContent = `${Math.floor(this.state.metrics.depth)} m`;
         this.hudThermal.textContent = `${Math.floor(this.state.metrics.thermal)} %`;
       }
@@ -133,20 +111,17 @@ class NautilusApp {
       }
     }
 
-    // Keep subtle background motion alive on the title screen
+    // Keep the abyssal trench alive on the title screen
     if (this.state.is(GamePhase.TITLE)) {
       this.state.elapsed = elapsed;
-      this._updateAmbientParticles(dt * 0.6);
+      this.environment.update(dt * 0.75, elapsed, this.input.pointer);
     }
 
     this.input.endFrame();
   }
 
   render(fps, dt) {
-    this.renderer.clearBackground();
-    this.renderer.drawGrid(64);
-    this.renderer.drawNautilusEmblem(this.state.elapsed);
-    this.renderer.drawParticles(this.particles);
+    this.environment.render(this.renderer.ctx, this.state.elapsed);
 
     if (this.state.showDebug) {
       this.renderer.drawDebugOverlay({
