@@ -7,6 +7,7 @@ import { Environment } from './src/environment.js';
 import { HeatHarvester } from './src/harvester.js';
 import { DepthHazards } from './src/hazards.js';
 import { InputManager } from './src/input.js';
+import { resolveCircleBounds, resolveCircleRect } from './src/physics.js';
 import { Player } from './src/player.js';
 import { Renderer } from './src/renderer.js';
 import { GamePhase, GameState } from './src/state.js';
@@ -193,13 +194,28 @@ class NautilusApp {
         this.environment.update(dt, elapsed, this.input.pointer);
         this.chambers.update(dt);
         this._syncChamberUI();
+        // Gather all solid obstacles (vents, machinery, and closed bulkhead door)
+        const colliders = this.environment.getColliders();
+        const doorCollider = this.door.getCollider();
+        if (doorCollider) colliders.push(doorCollider);
+
         this.player.update(
           dt,
           this.input,
           { width: this.renderer.width, height: this.renderer.height },
-          this.environment.getColliders(),
+          colliders,
           this.batteries.canDash()
         );
+        // Additional unified physics pass for solid bounds & obstacle resolution
+        resolveCircleBounds(this.player, {
+          minX: 12,
+          maxX: this.renderer.width - 12,
+          minY: 54,
+          maxY: this.renderer.height - 18,
+        });
+        for (let i = 0; i < colliders.length; i++) {
+          resolveCircleRect(this.player, colliders[i]);
+        }
         this.batteries.update(
           dt,
           this.player.dashTimer > 0,

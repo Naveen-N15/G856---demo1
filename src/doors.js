@@ -33,6 +33,21 @@ export class AuxiliaryDoor {
     this.y = height * 0.44;
   }
 
+  /**
+   * Solid collider when the bulkhead door is not yet open.
+   */
+  getCollider() {
+    if (this.state === DoorState.OPENED || this.state === DoorState.OPENING) {
+      return null;
+    }
+    return {
+      x: this.x - this.w * 0.42,
+      y: this.y - this.h * 0.5,
+      w: this.w * 0.84,
+      h: this.h,
+    };
+  }
+
   resetForNextSector() {
     this.sector += 1;
     this.state = DoorState.LOCKED;
