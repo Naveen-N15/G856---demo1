@@ -12,20 +12,88 @@
     <main class="stage" aria-label="Nautilus Thermopile Game Canvas">
       <canvas id="game-canvas" tabindex="0"></canvas>
 
-      <!-- Minimal HUD Overlay (Phase 1 placeholders) -->
+      <!-- Minimal HUD Overlay -->
       <div id="hud" class="hud" hidden>
         <div class="hud-group hud-left">
           <span class="hud-label">DEPTH</span>
           <span id="hud-depth" class="hud-value">0 m</span>
         </div>
         <div class="hud-group hud-center">
-          <span class="hud-label">THERMAL</span>
+          <span class="hud-label">THERMAL BALANCE</span>
           <span id="hud-thermal" class="hud-value">-- %</span>
         </div>
         <div class="hud-group hud-right">
           <button id="btn-pause" class="icon-btn" type="button" aria-label="Pause Game">II</button>
         </div>
       </div>
+
+      <!-- Phase 4: Interconnected Thermopile Chambers Panel -->
+      <section id="chamber-dock" class="chamber-dock" hidden aria-label="Thermopile Chambers">
+        <!-- Chamber A -->
+        <div class="chamber-card">
+          <div class="chamber-header">
+            <span class="chamber-name">CHAMBER A · PORT</span>
+            <span id="chA-temp-val" class="chamber-temp-badge">78°C</span>
+          </div>
+          <div class="meter-row">
+            <span class="meter-label">TEMP</span>
+            <div class="meter-track"><div id="chA-temp-bar" class="meter-fill meter-temp"></div></div>
+          </div>
+          <div class="meter-row">
+            <span class="meter-label">PRES</span>
+            <div class="meter-track"><div id="chA-pres-bar" class="meter-fill meter-pres"></div></div>
+            <span id="chA-pres-val" class="meter-num">64b</span>
+          </div>
+          <div class="meter-row">
+            <span class="meter-label">BALL</span>
+            <div class="meter-track"><div id="chA-ball-bar" class="meter-fill meter-ball"></div></div>
+            <span id="chA-ball-val" class="meter-num">42%</span>
+          </div>
+          <div class="chamber-controls">
+            <button id="chA-heat" class="mini-btn mini-hot" type="button">+ Heat</button>
+            <button id="chA-vent" class="mini-btn" type="button">- Vent</button>
+            <button id="chA-flood" class="mini-btn" type="button">+ Ballast</button>
+            <button id="chA-purge" class="mini-btn" type="button">- Purge</button>
+          </div>
+        </div>
+
+        <!-- Transfer Bridge -->
+        <div class="transfer-bridge">
+          <span class="transfer-label">THERMAL LINK</span>
+          <button id="btn-transfer-ab" class="link-btn" type="button">A → B</button>
+          <button id="btn-equalize" class="link-btn link-eq" type="button">Equalize</button>
+          <button id="btn-transfer-ba" class="link-btn" type="button">B → A</button>
+          <span id="transfer-status" class="transfer-status">IDLE</span>
+        </div>
+
+        <!-- Chamber B -->
+        <div class="chamber-card">
+          <div class="chamber-header">
+            <span class="chamber-name">CHAMBER B · STBD</span>
+            <span id="chB-temp-val" class="chamber-temp-badge">34°C</span>
+          </div>
+          <div class="meter-row">
+            <span class="meter-label">TEMP</span>
+            <div class="meter-track"><div id="chB-temp-bar" class="meter-fill meter-temp"></div></div>
+          </div>
+          <div class="meter-row">
+            <span class="meter-label">PRES</span>
+            <div class="meter-track"><div id="chB-pres-bar" class="meter-fill meter-pres"></div></div>
+            <span id="chB-pres-val" class="meter-num">46b</span>
+          </div>
+          <div class="meter-row">
+            <span class="meter-label">BALL</span>
+            <div class="meter-track"><div id="chB-ball-bar" class="meter-fill meter-ball"></div></div>
+            <span id="chB-ball-val" class="meter-num">58%</span>
+          </div>
+          <div class="chamber-controls">
+            <button id="chB-heat" class="mini-btn mini-hot" type="button">+ Heat</button>
+            <button id="chB-vent" class="mini-btn" type="button">- Vent</button>
+            <button id="chB-flood" class="mini-btn" type="button">+ Ballast</button>
+            <button id="chB-purge" class="mini-btn" type="button">- Purge</button>
+          </div>
+        </div>
+      </section>
 
       <!-- Title Overlay -->
       <section id="overlay-title" class="overlay" aria-labelledby="game-title">

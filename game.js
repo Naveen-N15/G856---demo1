@@ -1,10 +1,11 @@
-import { CONFIG } from './config.js';
-import { GameEngine } from './engine.js';
-import { Environment } from './environment.js';
-import { InputManager } from './input.js';
-import { Player } from './player.js';
-import { Renderer } from './renderer.js';
-import { GamePhase, GameState } from './state.js';
+import { ThermopileChambers } from './src/chambers.js';
+import { CONFIG } from './src/config.js';
+import { GameEngine } from './src/engine.js';
+import { Environment } from './src/environment.js';
+import { InputManager } from './src/input.js';
+import { Player } from './src/player.js';
+import { Renderer } from './src/renderer.js';
+import { GamePhase, GameState } from './src/state.js';
 
 /**
  * Nautilus Thermopile — Phase 3
@@ -32,6 +33,8 @@ class NautilusApp {
     this.renderer = new Renderer(this.canvas);
     this.environment = new Environment();
     this.player = new Player(400, 260);
+    this.chambers = new ThermopileChambers();
+    this.chamberDock = document.getElementById('chamber-dock');
     this.engine = new GameEngine({
       onUpdate: this.update.bind(this),
       onRender: this.render.bind(this),
@@ -81,12 +84,59 @@ class NautilusApp {
     this.btnTitle.addEventListener('click', () => {
       this.state.setPhase(GamePhase.TITLE);
     });
+
+    // Phase 4: Chamber A & B interactive controls
+    document.getElementById('chA-heat').addEventListener('click', () => this.chambers.adjustTemp('A', 8));
+    document.getElementById('chA-vent').addEventListener('click', () => this.chambers.adjustTemp('A', -8));
+    document.getElementById('chA-flood').addEventListener('click', () => this.chambers.adjustBallast('A', 10));
+    document.getElementById('chA-purge').addEventListener('click', () => this.chambers.adjustBallast('A', -10));
+
+    document.getElementById('chB-heat').addEventListener('click', () => this.chambers.adjustTemp('B', 8));
+    document.getElementById('chB-vent').addEventListener('click', () => this.chambers.adjustTemp('B', -8));
+    document.getElementById('chB-flood').addEventListener('click', () => this.chambers.adjustBallast('B', 10));
+    document.getElementById('chB-purge').addEventListener('click', () => this.chambers.adjustBallast('B', -10));
+
+    document.getElementById('btn-transfer-ab').addEventListener('click', () => this.chambers.setTransfer(1));
+    document.getElementById('btn-transfer-ba').addEventListener('click', () => this.chambers.setTransfer(-1));
+    document.getElementById('btn-equalize').addEventListener('click', () => this.chambers.toggleEqualize());
   }
 
   _syncOverlays(phase) {
     this.overlayTitle.hidden = phase !== GamePhase.TITLE;
     this.overlayPause.hidden = phase !== GamePhase.PAUSED;
-    this.hud.hidden = phase === GamePhase.TITLE || phase === GamePhase.BOOT;
+    const hideHud = phase === GamePhase.TITLE || phase === GamePhase.BOOT;
+    this.hud.hidden = hideHud;
+    this.chamberDock.hidden = hideHud;
+  }
+
+  _syncChamberUI() {
+    const { A, B } = this.chambers;
+    document.getElementById('chA-temp-val').textContent = `${Math.round(A.temp)}°C`;
+    document.getElementById('chA-temp-bar').style.width = `${A.temp}%`;
+    document.getElementById('chA-pres-bar').style.width = `${A.pressure}%`;
+    document.getElementById('chA-pres-val').textContent = `${Math.round(A.pressure)}b`;
+    document.getElementById('chA-ball-bar').style.width = `${A.ballast}%`;
+    document.getElementById('chA-ball-val').textContent = `${Math.round(A.ballast)}%`;
+
+    document.getElementById('chB-temp-val').textContent = `${Math.round(B.temp)}°C`;
+    document.getElementById('chB-temp-bar').style.width = `${B.temp}%`;
+    document.getElementById('chB-pres-bar').style.width = `${B.pressure}%`;
+    document.getElementById('chB-pres-val').textContent = `${Math.round(B.pressure)}b`;
+    document.getElementById('chB-ball-bar').style.width = `${B.ballast}%`;
+    document.getElementById('chB-ball-val').textContent = `${Math.round(B.ballast)}%`;
+
+    document.getElementById('btn-transfer-ab').classList.toggle('active', this.chambers.transferDir === 1);
+    document.getElementById('btn-transfer-ba').classList.toggle('active', this.chambers.transferDir === -1);
+    document.getElementById('btn-equalize').classList.toggle('active', this.chambers.equalizing);
+
+    const status = this.chambers.equalizing
+      ? 'EQUALIZING'
+      : this.chambers.transferDir === 1
+        ? 'A → B FLOW'
+        : this.chambers.transferDir === -1
+          ? 'B → A FLOW'
+          : 'IDLE';
+    document.getElementById('transfer-status').textContent = status;
   }
 
   update(dt, elapsed) {
@@ -107,14 +157,17 @@ class NautilusApp {
         this.state.elapsed = elapsed;
         this.state.frameCount += 1;
         this.environment.update(dt, elapsed, this.input.pointer);
+        this.chambers.update(dt);
+        this._syncChamberUI();
         this.player.update(
           dt,
           this.input,
           { width: this.renderer.width, height: this.renderer.height },
           this.environment.getColliders()
         );
-        // Map player vertical position to trench depth readout
+        // Map player vertical position to trench depth & chambers to thermal balance
         this.state.metrics.depth = 1200 + (this.player.y / Math.max(1, this.renderer.height)) * 1800;
+        this.state.metrics.thermal = this.chambers.getThermalBalance();
         this.hudDepth.textContent = `${Math.floor(this.state.metrics.depth)} m`;
         this.hudThermal.textContent = `${Math.floor(this.state.metrics.thermal)} %`;
       }
@@ -135,6 +188,7 @@ class NautilusApp {
 
   render(fps, dt) {
     this.environment.render(this.renderer.ctx, this.state.elapsed);
+    this.chambers.render(this.renderer.ctx, this.renderer.width, this.renderer.height, this.state.elapsed);
     this.player.render(this.renderer.ctx);
 
     if (this.state.showDebug) {
