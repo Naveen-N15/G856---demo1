@@ -5,6 +5,7 @@ import { AuxiliaryDoor } from './src/doors.js';
 import { GameEngine } from './src/engine.js';
 import { Environment } from './src/environment.js';
 import { HeatHarvester } from './src/harvester.js';
+import { DepthHazards } from './src/hazards.js';
 import { InputManager } from './src/input.js';
 import { Player } from './src/player.js';
 import { Renderer } from './src/renderer.js';
@@ -25,11 +26,13 @@ class NautilusApp {
     this.hudHarvestStatus = document.getElementById('hud-harvest-status');
     this.overlayTitle = document.getElementById('overlay-title');
     this.overlayPause = document.getElementById('overlay-pause');
+    this.overlayGameOver = document.getElementById('overlay-gameover');
 
     this.btnStart = document.getElementById('btn-start');
     this.btnPause = document.getElementById('btn-pause');
     this.btnResume = document.getElementById('btn-resume');
     this.btnTitle = document.getElementById('btn-title');
+    this.btnRestart = document.getElementById('btn-restart');
 
     this.state = new GameState(GamePhase.BOOT);
     this.state.showDebug = CONFIG.defaults.showDebug;
@@ -42,6 +45,7 @@ class NautilusApp {
     this.harvester = new HeatHarvester();
     this.door = new AuxiliaryDoor();
     this.batteries = new DualBattery();
+    this.hazards = new DepthHazards();
     this.chamberDock = document.getElementById('chamber-dock');
     this.engine = new GameEngine({
       onUpdate: this.update.bind(this),
@@ -59,6 +63,7 @@ class NautilusApp {
     this.renderer.attach();
     this.environment.resize(this.renderer.width, this.renderer.height);
     this.door.resize(this.renderer.width, this.renderer.height);
+    this.hazards.reset(this.renderer.width, this.renderer.height, 1);
     this.player.x = this.renderer.width * 0.5;
     this.player.y = this.renderer.height * 0.42;
     window.addEventListener('resize', this._onResize);
@@ -95,6 +100,24 @@ class NautilusApp {
       this.state.setPhase(GamePhase.TITLE);
     });
 
+    this.btnRestart.addEventListener('click', () => {
+      this.hazards.reset(this.renderer.width, this.renderer.height, 1);
+      this.door.sector = 1;
+      this.door.requiredEnergy = 45;
+      this.door.charge = 0;
+      this.door.openProgress = 0;
+      this.door.state = 'LOCKED';
+      this.harvester.energy = 0;
+      this.batteries.bat1 = 100;
+      this.batteries.bat2 = 100;
+      this.player.x = this.renderer.width * 0.5;
+      this.player.y = this.renderer.height * 0.42;
+      this.player.vx = 0;
+      this.player.vy = 0;
+      this.state.setPhase(GamePhase.PLAYING);
+      this.canvas.focus();
+    });
+
     // Phase 4: Chamber A & B interactive controls
     document.getElementById('chA-heat').addEventListener('click', () => this.chambers.adjustTemp('A', 8));
     document.getElementById('chA-vent').addEventListener('click', () => this.chambers.adjustTemp('A', -8));
@@ -114,7 +137,8 @@ class NautilusApp {
   _syncOverlays(phase) {
     this.overlayTitle.hidden = phase !== GamePhase.TITLE;
     this.overlayPause.hidden = phase !== GamePhase.PAUSED;
-    const hideHud = phase === GamePhase.TITLE || phase === GamePhase.BOOT;
+    this.overlayGameOver.hidden = phase !== GamePhase.GAME_OVER;
+    const hideHud = phase === GamePhase.TITLE || phase === GamePhase.BOOT || phase === GamePhase.GAME_OVER;
     this.hud.hidden = hideHud;
     this.chamberDock.hidden = hideHud;
   }
@@ -183,7 +207,20 @@ class NautilusApp {
           this.harvester.active
         );
         this.harvester.update(dt, this.chambers, this.player, this.environment.vents);
-        this.door.update(dt, this.player, this.input, this.harvester);
+        const advanced = this.door.update(dt, this.player, this.input, this.harvester);
+        if (advanced) {
+          this.hazards.reset(this.renderer.width, this.renderer.height, this.door.sector);
+        }
+        const crushed = this.hazards.update(
+          dt,
+          this.renderer.width,
+          this.renderer.height,
+          this.player,
+          this.chambers.getThermalBalance()
+        );
+        if (crushed) {
+          this.state.setPhase(GamePhase.GAME_OVER);
+        }
 
         // Sync dual battery HUD gauges
         const b1El = document.getElementById('bat1-bar');
@@ -220,6 +257,7 @@ class NautilusApp {
   render(fps, dt) {
     this.environment.render(this.renderer.ctx, this.state.elapsed);
     this.chambers.render(this.renderer.ctx, this.renderer.width, this.renderer.height, this.state.elapsed);
+    this.hazards.render(this.renderer.ctx, this.renderer.width, this.renderer.height, this.state.elapsed);
     this.door.render(this.renderer.ctx, this.renderer.width, this.renderer.height, this.state.elapsed);
     this.harvester.render(this.renderer.ctx, this.player, this.state.elapsed);
     this.player.render(this.renderer.ctx);
