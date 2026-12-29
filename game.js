@@ -1,3 +1,4 @@
+import { DualBattery } from './src/batteries.js';
 import { ThermopileChambers } from './src/chambers.js';
 import { CONFIG } from './src/config.js';
 import { AuxiliaryDoor } from './src/doors.js';
@@ -40,6 +41,7 @@ class NautilusApp {
     this.chambers = new ThermopileChambers();
     this.harvester = new HeatHarvester();
     this.door = new AuxiliaryDoor();
+    this.batteries = new DualBattery();
     this.chamberDock = document.getElementById('chamber-dock');
     this.engine = new GameEngine({
       onUpdate: this.update.bind(this),
@@ -165,16 +167,36 @@ class NautilusApp {
         this.state.elapsed = elapsed;
         this.state.frameCount += 1;
         this.environment.update(dt, elapsed, this.input.pointer);
+        const wantsDash = this.input.isDown('ShiftLeft') || this.input.isDown('ShiftRight');
+        const isMoving =
+          this.input.isDown('KeyW') || this.input.isDown('KeyA') ||
+          this.input.isDown('KeyS') || this.input.isDown('KeyD') ||
+          this.input.isDown('ArrowUp') || this.input.isDown('ArrowLeft') ||
+          this.input.isDown('ArrowDown') || this.input.isDown('ArrowRight') ||
+          this.input.pointer.isDown;
+        const dashActive = this.batteries.update(dt, wantsDash, isMoving, this.harvester.active);
+
         this.chambers.update(dt);
         this._syncChamberUI();
         this.player.update(
           dt,
           this.input,
           { width: this.renderer.width, height: this.renderer.height },
-          this.environment.getColliders()
+          this.environment.getColliders(),
+          dashActive
         );
         this.harvester.update(dt, this.chambers, this.player, this.environment.vents);
         this.door.update(dt, this.player, this.input, this.harvester);
+
+        // Sync dual battery HUD gauges
+        const b1El = document.getElementById('bat1-bar');
+        const b2El = document.getElementById('bat2-bar');
+        b1El.style.width = `${this.batteries.bat1}%`;
+        b2El.style.width = `${this.batteries.bat2}%`;
+        b1El.classList.toggle('low', this.batteries.isLow(this.batteries.bat1));
+        b2El.classList.toggle('low', this.batteries.isLow(this.batteries.bat2));
+        document.getElementById('bat1-val').textContent = `${Math.round(this.batteries.bat1)}%`;
+        document.getElementById('bat2-val').textContent = `${Math.round(this.batteries.bat2)}%`;
         // Map player vertical position to trench depth & chambers to thermal balance
         this.state.metrics.depth = 1200 + (this.player.y / Math.max(1, this.renderer.height)) * 1800;
         this.state.metrics.thermal = this.chambers.getThermalBalance();

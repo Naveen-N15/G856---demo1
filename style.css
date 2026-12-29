@@ -455,3 +455,60 @@ kbd {
     padding: 6px 8px;
   }
 }
+
+/* Phase 7: Dual Battery HUD Gauges ----------------------------------------- */
+
+.hud-batteries {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 132px;
+}
+
+.bat-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.bat-label {
+  width: 34px;
+  font-family: var(--font-mono);
+  font-size: 0.6rem;
+  color: var(--text-muted);
+  font-weight: 700;
+}
+
+.bat-track {
+  flex: 1;
+  height: 7px;
+  border-radius: 99px;
+  background: rgba(255, 255, 255, 0.1);
+  overflow: hidden;
+}
+
+.bat-fill {
+  height: 100%;
+  width: 100%;
+  border-radius: 99px;
+  background: linear-gradient(90deg, #0ea5e9, #38e0f8);
+  transition: width 0.08s linear;
+}
+
+.bat-fill.low {
+  background: linear-gradient(90deg, #ef4444, #ff7a3d);
+  animation: bat-pulse 0.7s ease-in-out infinite alternate;
+}
+
+.bat-num {
+  width: 30px;
+  text-align: right;
+  font-family: var(--font-mono);
+  font-size: 0.6rem;
+  color: var(--text-primary);
+}
+
+@keyframes bat-pulse {
+  from { opacity: 0.55; }
+  to { opacity: 1; }
+}

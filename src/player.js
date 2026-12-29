@@ -49,7 +49,7 @@ export class Player {
   /**
    * Update movement physics, controls, collisions, and animations.
    */
-  update(dt, input, bounds, colliders = []) {
+  update(dt, input, bounds, colliders = [], dashActive = false) {
     let dirX = 0;
     let dirY = 0;
 
@@ -81,12 +81,16 @@ export class Player {
 
     // Normalize diagonal keyboard input
     const mag = Math.hypot(dirX, dirY);
+    const speedMult = dashActive ? 1.85 : 1;
+    const effectiveAccel = this.accel * (dashActive ? 1.75 : 1);
+    const effectiveMaxSpeed = this.maxSpeed * speedMult;
+
     if (mag > 0) {
       dirX /= mag;
       dirY /= mag;
-      this.vx += dirX * this.accel * dt;
-      this.vy += dirY * this.accel * dt;
-      this.thrustPower = Math.min(1, this.thrustPower + dt * 6);
+      this.vx += dirX * effectiveAccel * dt;
+      this.vy += dirY * effectiveAccel * dt;
+      this.thrustPower = Math.min(dashActive ? 1.35 : 1, this.thrustPower + dt * 6);
       if (Math.abs(dirX) > 0.1) {
         this.facing = dirX > 0 ? 1 : -1;
       }
@@ -101,8 +105,8 @@ export class Player {
 
     // Clamp max speed
     const speed = Math.hypot(this.vx, this.vy);
-    if (speed > this.maxSpeed) {
-      const scale = this.maxSpeed / speed;
+    if (speed > effectiveMaxSpeed) {
+      const scale = effectiveMaxSpeed / speed;
       this.vx *= scale;
       this.vy *= scale;
     }
