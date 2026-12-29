@@ -1,6 +1,7 @@
 import { DualBattery } from './src/batteries.js';
 import { ThermopileChambers } from './src/chambers.js';
 import { CONFIG } from './src/config.js';
+import { InteractiveConsoles } from './src/consoles.js';
 import { AuxiliaryDoor } from './src/doors.js';
 import { GameEngine } from './src/engine.js';
 import { Environment } from './src/environment.js';
@@ -47,6 +48,7 @@ class NautilusApp {
     this.door = new AuxiliaryDoor();
     this.batteries = new DualBattery();
     this.hazards = new DepthHazards();
+    this.consoles = new InteractiveConsoles();
     this.chamberDock = document.getElementById('chamber-dock');
     this.engine = new GameEngine({
       onUpdate: this.update.bind(this),
@@ -56,6 +58,7 @@ class NautilusApp {
     this._onResize = () => {
       this.environment.resize(this.renderer.width, this.renderer.height);
       this.door.resize(this.renderer.width, this.renderer.height);
+      this.consoles.resize(this.renderer.width, this.renderer.height);
       this.player.clampToBounds(this.renderer.width, this.renderer.height);
     };
   }
@@ -64,6 +67,7 @@ class NautilusApp {
     this.renderer.attach();
     this.environment.resize(this.renderer.width, this.renderer.height);
     this.door.resize(this.renderer.width, this.renderer.height);
+    this.consoles.resize(this.renderer.width, this.renderer.height);
     this.hazards.reset(this.renderer.width, this.renderer.height, 1);
     this.player.x = this.renderer.width * 0.5;
     this.player.y = this.renderer.height * 0.42;
@@ -223,6 +227,12 @@ class NautilusApp {
           this.harvester.active
         );
         this.harvester.update(dt, this.chambers, this.player, this.environment.vents);
+        this.consoles.update(dt, this.player, this.input, {
+          chambers: this.chambers,
+          batteries: this.batteries,
+          harvester: this.harvester,
+          door: this.door,
+        });
         const advanced = this.door.update(dt, this.player, this.input, this.harvester);
         if (advanced) {
           this.hazards.reset(this.renderer.width, this.renderer.height, this.door.sector);
@@ -273,6 +283,7 @@ class NautilusApp {
   render(fps, dt) {
     this.environment.render(this.renderer.ctx, this.state.elapsed);
     this.chambers.render(this.renderer.ctx, this.renderer.width, this.renderer.height, this.state.elapsed);
+    this.consoles.render(this.renderer.ctx, this.state.elapsed);
     this.hazards.render(this.renderer.ctx, this.renderer.width, this.renderer.height, this.state.elapsed);
     this.door.render(this.renderer.ctx, this.renderer.width, this.renderer.height, this.state.elapsed);
     this.harvester.render(this.renderer.ctx, this.player, this.state.elapsed);
