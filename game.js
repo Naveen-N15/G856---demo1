@@ -2,13 +2,14 @@ import { CONFIG } from './config.js';
 import { GameEngine } from './engine.js';
 import { Environment } from './environment.js';
 import { InputManager } from './input.js';
+import { Player } from './player.js';
 import { Renderer } from './renderer.js';
 import { GamePhase, GameState } from './state.js';
 
 /**
- * Nautilus Thermopile — Phase 2
+ * Nautilus Thermopile — Phase 3
  * Wires together state, input, responsive renderer, abyssal trench environment,
- * UI overlays, and main game loop.
+ * controllable maintenance unit, UI overlays, and main game loop.
  */
 class NautilusApp {
   constructor() {
@@ -30,6 +31,7 @@ class NautilusApp {
     this.input = new InputManager(this.canvas);
     this.renderer = new Renderer(this.canvas);
     this.environment = new Environment();
+    this.player = new Player(400, 260);
     this.engine = new GameEngine({
       onUpdate: this.update.bind(this),
       onRender: this.render.bind(this),
@@ -37,12 +39,15 @@ class NautilusApp {
 
     this._onResize = () => {
       this.environment.resize(this.renderer.width, this.renderer.height);
+      this.player.clampToBounds(this.renderer.width, this.renderer.height);
     };
   }
 
   init() {
     this.renderer.attach();
     this.environment.resize(this.renderer.width, this.renderer.height);
+    this.player.x = this.renderer.width * 0.5;
+    this.player.y = this.renderer.height * 0.42;
     window.addEventListener('resize', this._onResize);
 
     this.input.attach();
@@ -85,8 +90,8 @@ class NautilusApp {
   }
 
   update(dt, elapsed) {
-    // Global debug HUD toggle
-    if (this.input.wasPressed('KeyD')) {
+    // Global debug HUD toggle (~ / ` key so D stays free for movement)
+    if (this.input.wasPressed('Backquote')) {
       this.state.showDebug = !this.state.showDebug;
     }
 
@@ -102,6 +107,14 @@ class NautilusApp {
         this.state.elapsed = elapsed;
         this.state.frameCount += 1;
         this.environment.update(dt, elapsed, this.input.pointer);
+        this.player.update(
+          dt,
+          this.input,
+          { width: this.renderer.width, height: this.renderer.height },
+          this.environment.getColliders()
+        );
+        // Map player vertical position to trench depth readout
+        this.state.metrics.depth = 1200 + (this.player.y / Math.max(1, this.renderer.height)) * 1800;
         this.hudDepth.textContent = `${Math.floor(this.state.metrics.depth)} m`;
         this.hudThermal.textContent = `${Math.floor(this.state.metrics.thermal)} %`;
       }
@@ -122,6 +135,7 @@ class NautilusApp {
 
   render(fps, dt) {
     this.environment.render(this.renderer.ctx, this.state.elapsed);
+    this.player.render(this.renderer.ctx);
 
     if (this.state.showDebug) {
       this.renderer.drawDebugOverlay({

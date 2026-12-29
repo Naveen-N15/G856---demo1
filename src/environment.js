@@ -189,6 +189,38 @@ export class Environment {
   }
 
   /**
+   * Expose simplified AABB colliders for vents and foreground machinery
+   * so gameplay entities can perform collision detection.
+   */
+  getColliders() {
+    const ox = -this.cameraX * 0.5;
+    const oy = -this.cameraY * 0.35;
+    const mx = -this.cameraX * 0.58;
+    const my = -this.cameraY * 0.4;
+
+    const list = [];
+    for (let i = 0; i < this.vents.length; i++) {
+      const v = this.vents[i];
+      list.push({
+        x: v.x - v.w * 0.32 + ox,
+        y: v.y - v.h + oy,
+        w: v.w * 0.64,
+        h: v.h + 12,
+      });
+    }
+    for (let i = 0; i < this.machinery.length; i++) {
+      const m = this.machinery[i];
+      list.push({
+        x: m.x - m.w * 0.5 + mx,
+        y: m.y + my,
+        w: m.w,
+        h: m.h,
+      });
+    }
+    return list;
+  }
+
+  /**
    * Render the full layered abyssal trench scene.
    */
   render(ctx, elapsed) {
