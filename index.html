@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Nautilus Thermopile</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div id="app" class="app-shell">
+    <!-- Responsive Canvas Stage -->
+    <main class="stage" aria-label="Nautilus Thermopile Game Canvas">
+      <canvas id="game-canvas" tabindex="0"></canvas>
+
+      <!-- Minimal HUD Overlay (Phase 1 placeholders) -->
+      <div id="hud" class="hud" hidden>
+        <div class="hud-group hud-left">
+          <span class="hud-label">DEPTH</span>
+          <span id="hud-depth" class="hud-value">0 m</span>
+        </div>
+        <div class="hud-group hud-center">
+          <span class="hud-label">THERMAL</span>
+          <span id="hud-thermal" class="hud-value">-- %</span>
+        </div>
+        <div class="hud-group hud-right">
+          <button id="btn-pause" class="icon-btn" type="button" aria-label="Pause Game">II</button>
+        </div>
+      </div>
+
+      <!-- Title Overlay -->
+      <section id="overlay-title" class="overlay" aria-labelledby="game-title">
+        <div class="overlay-card">
+          <p class="eyebrow">PHASE 1 · PROJECT FOUNDATION</p>
+          <h1 id="game-title" class="title">Nautilus Thermopile</h1>
+          <p class="subtitle">
+            Responsive HTML5 Canvas engine, modular architecture, and main game loop ready for gameplay systems.
+          </p>
+          <div class="actions">
+            <button id="btn-start" class="btn btn-primary" type="button">Enter Sandbox Loop</button>
+          </div>
+          <p class="hint">Press <kbd>Space</kbd> / <kbd>Enter</kbd> to start · <kbd>P</kbd> to pause · <kbd>D</kbd> to toggle debug HUD</p>
+        </div>
+      </section>
+
+      <!-- Pause Overlay -->
+      <section id="overlay-pause" class="overlay" hidden aria-label="Game Paused">
+        <div class="overlay-card">
+          <h2 class="title title-sm">Paused</h2>
+          <p class="subtitle">Main loop suspended.</p>
+          <div class="actions">
+            <button id="btn-resume" class="btn btn-primary" type="button">Resume</button>
+            <button id="btn-title" class="btn btn-secondary" type="button">Return to Title</button>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script type="module" src="game.js"></script>
+</body>
+</html>
