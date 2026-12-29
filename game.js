@@ -167,15 +167,6 @@ class NautilusApp {
         this.state.elapsed = elapsed;
         this.state.frameCount += 1;
         this.environment.update(dt, elapsed, this.input.pointer);
-        const wantsDash = this.input.isDown('ShiftLeft') || this.input.isDown('ShiftRight');
-        const isMoving =
-          this.input.isDown('KeyW') || this.input.isDown('KeyA') ||
-          this.input.isDown('KeyS') || this.input.isDown('KeyD') ||
-          this.input.isDown('ArrowUp') || this.input.isDown('ArrowLeft') ||
-          this.input.isDown('ArrowDown') || this.input.isDown('ArrowRight') ||
-          this.input.pointer.isDown;
-        const dashActive = this.batteries.update(dt, wantsDash, isMoving, this.harvester.active);
-
         this.chambers.update(dt);
         this._syncChamberUI();
         this.player.update(
@@ -183,7 +174,13 @@ class NautilusApp {
           this.input,
           { width: this.renderer.width, height: this.renderer.height },
           this.environment.getColliders(),
-          dashActive
+          this.batteries.canDash()
+        );
+        this.batteries.update(
+          dt,
+          this.player.dashTimer > 0,
+          true,
+          this.harvester.active
         );
         this.harvester.update(dt, this.chambers, this.player, this.environment.vents);
         this.door.update(dt, this.player, this.input, this.harvester);

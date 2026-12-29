@@ -33,6 +33,18 @@ export class Player {
     // Thruster wake bubbles
     this.wake = [];
     this._wakeTimer = 0;
+
+    // Phase 8: High-speed dash state
+    this.dashDuration = 0.32;   // seconds
+    this.dashCooldown = 0.75;   // seconds
+    this.dashSpeed = 620;
+    this.dashTimer = 0;
+    this.cooldownTimer = 0;
+    this.dashDirX = 1;
+    this.dashDirY = 0;
+    this.trail = [];
+    this.dashSparks = [];
+    this.dashRing = 0;
   }
 
   /**
@@ -49,9 +61,13 @@ export class Player {
   /**
    * Update movement physics, controls, collisions, and animations.
    */
-  update(dt, input, bounds, colliders = [], dashActive = false) {
+  update(dt, input, bounds, colliders = [], dashAllowed = false) {
     let dirX = 0;
     let dirY = 0;
+
+    // Decrement dash & cooldown timers
+    if (this.cooldownTimer > 0) this.cooldownTimer = Math.max(0, this.cooldownTimer - dt);
+    if (this.dashRing > 0) this.dashRing = Math.max(0, this.dashRing - dt * 2.8);
 
     // Keyboard: WASD + Arrow keys
     if (input.isDown('KeyA') || input.isDown('ArrowLeft')) dirX -= 1;
@@ -79,36 +95,98 @@ export class Player {
       }
     }
 
-    // Normalize diagonal keyboard input
-    const mag = Math.hypot(dirX, dirY);
-    const speedMult = dashActive ? 1.85 : 1;
-    const effectiveAccel = this.accel * (dashActive ? 1.75 : 1);
-    const effectiveMaxSpeed = this.maxSpeed * speedMult;
+    // Dedicated dash trigger (Space or Shift) with duration, cooldown & battery check
+    const wantsDash =
+      input.wasPressed('Space') || input.wasPressed('ShiftLeft') || input.wasPressed('ShiftRight');
 
-    if (mag > 0) {
-      dirX /= mag;
-      dirY /= mag;
-      this.vx += dirX * effectiveAccel * dt;
-      this.vy += dirY * effectiveAccel * dt;
-      this.thrustPower = Math.min(dashActive ? 1.35 : 1, this.thrustPower + dt * 6);
-      if (Math.abs(dirX) > 0.1) {
-        this.facing = dirX > 0 ? 1 : -1;
+    if (wantsDash && this.dashTimer <= 0 && this.cooldownTimer <= 0 && dashAllowed) {
+      const mag = Math.hypot(dirX, dirY);
+      if (mag > 0) {
+        this.dashDirX = dirX / mag;
+        this.dashDirY = dirY / mag;
+      } else {
+        this.dashDirX = Math.cos(this.aimAngle);
+        this.dashDirY = Math.sin(this.aimAngle);
       }
-    } else {
-      this.thrustPower = Math.max(0, this.thrustPower - dt * 4);
+      this.dashTimer = this.dashDuration;
+      this.cooldownTimer = this.dashCooldown;
+      this.dashRing = 1;
+      if (Math.abs(this.dashDirX) > 0.1) {
+        this.facing = this.dashDirX > 0 ? 1 : -1;
+      }
     }
 
-    // Water drag (exponential deceleration)
-    const damping = Math.exp(-this.drag * dt);
-    this.vx *= damping;
-    this.vy *= damping;
+    const isDashing = this.dashTimer > 0;
+    if (isDashing) {
+      this.dashTimer = Math.max(0, this.dashTimer - dt);
+      this.vx = this.dashDirX * this.dashSpeed;
+      this.vy = this.dashDirY * this.dashSpeed;
+      this.thrustPower = 1.45;
 
-    // Clamp max speed
+      // Record ghost motion trail
+      this.trail.push({
+        x: this.x,
+        y: this.y,
+        tilt: this.tilt,
+        facing: this.facing,
+        life: 0.24,
+        age: 0,
+      });
+
+      // Emit cavitation streak particles
+      for (let s = 0; s < 2; s++) {
+        this.dashSparks.push({
+          x: this.x + (Math.random() - 0.5) * 18,
+          y: this.y + (Math.random() - 0.5) * 18,
+          vx: -this.dashDirX * (120 + Math.random() * 140),
+          vy: -this.dashDirY * (120 + Math.random() * 140),
+          life: 0.28 + Math.random() * 0.14,
+          age: 0,
+        });
+      }
+    } else {
+      // Normalize diagonal keyboard input
+      const mag = Math.hypot(dirX, dirY);
+      if (mag > 0) {
+        dirX /= mag;
+        dirY /= mag;
+        this.vx += dirX * this.accel * dt;
+        this.vy += dirY * this.accel * dt;
+        this.thrustPower = Math.min(1, this.thrustPower + dt * 6);
+        if (Math.abs(dirX) > 0.1) {
+          this.facing = dirX > 0 ? 1 : -1;
+        }
+      } else {
+        this.thrustPower = Math.max(0, this.thrustPower - dt * 4);
+      }
+
+      // Water drag (exponential deceleration)
+      const damping = Math.exp(-this.drag * dt);
+      this.vx *= damping;
+      this.vy *= damping;
+
+      // Clamp cruise speed when not dashing
+      const speedNow = Math.hypot(this.vx, this.vy);
+      if (speedNow > this.maxSpeed) {
+        const scale = this.maxSpeed / speedNow;
+        this.vx *= scale;
+        this.vy *= scale;
+      }
+    }
+
     const speed = Math.hypot(this.vx, this.vy);
-    if (speed > effectiveMaxSpeed) {
-      const scale = effectiveMaxSpeed / speed;
-      this.vx *= scale;
-      this.vy *= scale;
+
+    // Update motion trail & dash spark lifetimes
+    for (let i = this.trail.length - 1; i >= 0; i--) {
+      this.trail[i].age += dt;
+      if (this.trail[i].age >= this.trail[i].life) this.trail.splice(i, 1);
+    }
+    for (let i = this.dashSparks.length - 1; i >= 0; i--) {
+      const sp = this.dashSparks[i];
+      sp.age += dt;
+      sp.x += sp.vx * dt;
+      sp.y += sp.vy * dt;
+      if (sp.age >= sp.life) this.dashSparks.splice(i, 1);
     }
 
     // Integrate position
@@ -235,6 +313,53 @@ export class Player {
       ctx.stroke();
     }
     ctx.restore();
+
+    // 1b. High-speed dash ghost motion trail
+    if (this.trail.length) {
+      ctx.save();
+      for (let i = 0; i < this.trail.length; i++) {
+        const t = this.trail[i];
+        const alpha = (1 - t.age / t.life) * 0.28;
+        ctx.save();
+        ctx.translate(t.x, t.y);
+        ctx.rotate(t.tilt);
+        ctx.scale(t.facing, 1);
+        ctx.globalAlpha = alpha;
+        ctx.fillStyle = CONFIG.colors.cyan;
+        ctx.beginPath();
+        ctx.ellipse(0, 0, 24, 15, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+      ctx.restore();
+    }
+
+    // 1c. Dash cavitation streak particles
+    if (this.dashSparks.length) {
+      ctx.save();
+      ctx.strokeStyle = '#d6faff';
+      ctx.lineWidth = 2;
+      for (let i = 0; i < this.dashSparks.length; i++) {
+        const sp = this.dashSparks[i];
+        ctx.globalAlpha = (1 - sp.age / sp.life) * 0.85;
+        ctx.beginPath();
+        ctx.moveTo(sp.x, sp.y);
+        ctx.lineTo(sp.x - sp.vx * 0.04, sp.y - sp.vy * 0.04);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+
+    // 1d. Dash activation shockwave ring
+    if (this.dashRing > 0.05) {
+      ctx.save();
+      ctx.strokeStyle = `rgba(56, 224, 248, ${this.dashRing * 0.75})`;
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.arc(this.x, this.y, 18 + (1 - this.dashRing) * 44, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+    }
 
     // 2. Mouse thrust target feedback line/reticle
     if (this.mouseThrusting) {
